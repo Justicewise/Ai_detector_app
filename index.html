@@ -1,0 +1,120 @@
+<!-- ai-detector/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Image Detector</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f9f9f9;
+    }
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+    .upload-area {
+      border: 2px dashed #ccc;
+      border-radius: 10px;
+      padding: 30px;
+      text-align: center;
+      background: white;
+      margin-bottom: 20px;
+    }
+    input[type="file"] {
+      margin: 10px 0;
+    }
+    button {
+      background: #4a6cf7;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #3a5bf5;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 8px;
+      font-weight: bold;
+      text-align: center;
+    }
+    .ai { background: #ffebee; color: #c62828; }
+    .real { background: #e8f5e9; color: #2e7d32; }
+    .error { background: #fff3e0; color: #e65100; }
+  </style>
+</head>
+<body>
+  <h1>🔍 Is This Image AI-Generated?</h1>
+  
+  <div class="upload-area">
+    <input type="file" id="fileInput" accept="image/jpeg,image/png" />
+    <br />
+    <button onclick="detect()">Analyze Image</button>
+  </div>
+
+  <div id="result"></div>
+
+  <script>
+    async function detect() {
+      const fileInput = document.getElementById('fileInput');
+      const file = fileInput.files[0];
+      const resultDiv = document.getElementById('result');
+
+      if (!file) {
+        resultDiv.innerHTML = `<div class="error">Please select an image first.</div>`;
+        return;
+      }
+
+      if (!file.type.match('image/jpeg') && !file.type.match('image/png')) {
+        resultDiv.innerHTML = `<div class="error">Only JPG and PNG files are allowed.</div>`;
+        return;
+      }
+
+      if (file.size > 10 * 1024 * 1024) {
+        resultDiv.innerHTML = `<div class="error">File too large. Max size: 10 MB.</div>`;
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        resultDiv.innerHTML = "🔍 Analyzing...";
+        const response = await fetch('http://127.0.0.1:8000/detect', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.detail || 'Unknown error');
+        }
+
+        const label = data.is_ai_generated ? 'AI-GENERATED' : 'LIKELY REAL';
+        const cls = data.is_ai_generated ? 'ai' : 'real';
+        const conf = (data.confidence * 100).toFixed(1);
+
+        resultDiv.innerHTML = `
+          <div class="result ${cls}">
+            <div style="font-size: 18px;">${label}</div>
+            <div>Confidence: ${conf}%</div>
+          </div>
+        `;
+      } catch (error) {
+        console.error('Error:', error);
+        resultDiv.innerHTML = `<div class="error">❌ ${error.message || 'Failed to analyze image.'}</div>`;
+      }
+    }
+  </script>
+</body>
+</html>
